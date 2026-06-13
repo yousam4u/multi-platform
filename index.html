@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>업무 일지 자동 정리기</title>
+<style>
+  :root {
+    --navy: #0A1F44;
+    --gold: #D4A84B;
+    --gray: #EEEEEE;
+    --gray-text: #6B7280;
+    --white: #FFFFFF;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+    background: var(--gray);
+    color: var(--navy);
+    line-height: 1.5;
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+  }
+  .app {
+    width: 100%;
+    max-width: 420px;
+    background: var(--white);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(10, 31, 68, 0.12);
+  }
+
+  /* Header */
+  header {
+    background: var(--navy);
+    color: var(--white);
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header h1 { font-size: 17px; color: var(--gold); letter-spacing: -0.3px; }
+  header input[type="date"] {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.4);
+    color: var(--white);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 12px;
+    color-scheme: dark;
+  }
+
+  /* Input form */
+  .form { padding: 16px 18px; border-bottom: 1px solid var(--gray); }
+  .form input[type="text"] {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  .form-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .form-row label { font-size: 13px; color: var(--gray-text); }
+  .form-row input[type="number"] {
+    width: 64px;
+    padding: 8px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .priority-group { display: flex; gap: 6px; margin-left: auto; }
+  .priority-group button {
+    border: 1px solid #D1D5DB;
+    background: var(--white);
+    color: var(--gray-text);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .priority-group button.active {
+    background: var(--navy);
+    color: var(--white);
+    border-color: var(--navy);
+  }
+  .btn-add {
+    width: 100%;
+    background: var(--gold);
+    color: var(--navy);
+    border: none;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-add:active { transform: scale(0.99); }
+
+  /* Progress */
+  .progress { padding: 14px 18px; background: #FAFAFA; }
+  .progress-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+  .progress-top strong { color: var(--gold); font-size: 15px; }
+  .bar { height: 10px; background: var(--gray); border-radius: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; background: var(--gold); transition: width 0.3s ease; }
+
+  /* Task list */
+  .list { padding: 8px 18px 14px; min-height: 60px; }
+  .task {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--gray);
+  }
+  .task:last-child { border-bottom: none; }
+  .task input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--gold); cursor: pointer; }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title { font-size: 15px; word-break: break-word; }
+  .task.done .task-title { text-decoration: line-through; color: var(--gray-text); }
+  .task-meta { font-size: 12px; color: var(--gray-text); margin-top: 2px; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 10px;
+    color: var(--white);
+  }
+  .badge.상 { background: #B23A48; }
+  .badge.중 { background: var(--gold); color: var(--navy); }
+  .badge.하 { background: #6B7280; }
+  .task-del {
+    background: none; border: none; color: #C0C4CC;
+    font-size: 18px; cursor: pointer; padding: 2px 4px;
+  }
+  .empty { text-align: center; color: var(--gray-text); font-size: 14px; padding: 20px 0; }
+
+  /* Vault input */
+  .vault-row { display: flex; align-items: center; gap: 8px; padding: 14px 18px 0; }
+  .vault-row label { font-size: 13px; color: var(--gray-text); }
+  .vault-row input {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+
+  /* Sync row */
+  .sync-row { display: flex; align-items: center; gap: 10px; padding: 10px 18px 0; font-size: 13px; }
+  .auto-label { display: flex; align-items: center; gap: 5px; color: var(--navy); cursor: pointer; white-space: nowrap; }
+  .auto-label input { width: 15px; height: 15px; accent-color: var(--gold); }
+  .sync-status { flex: 1; color: var(--gray-text); font-size: 12px; }
+  .sync-status.ok { color: #2E7D32; }
+  .sync-status.off { color: var(--gray-text); }
+  .sync-status.err { color: #B23A48; }
+  .btn-sync-now {
+    border: 1px solid var(--navy);
+    background: var(--white);
+    color: var(--navy);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-sync-now:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Actions */
+  .actions { display: flex; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--gray); }
+  .sync-row + .actions { border-top: none; }
+  .actions button {
+    flex: 1;
+    padding: 11px 0;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--navy);
+  }
+  .btn-report { background: var(--navy); color: var(--white); }
+  .btn-obsidian { background: var(--gold); color: var(--navy); border-color: var(--gold); }
+  .btn-export { background: var(--white); color: var(--navy); }
+  .actions + .actions { border-top: none; padding-top: 0; }
+
+  /* Report output */
+  .report { padding: 0 18px 18px; }
+  .report textarea {
+    width: 100%;
+    min-height: 130px;
+    padding: 12px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+    resize: vertical;
+    font-family: inherit;
+    color: var(--navy);
+  }
+  .report .btn-copy {
+    margin-top: 8px;
+    width: 100%;
+    background: var(--gold);
+    color: var(--navy);
+    border: none;
+    padding: 10px;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hidden { display: none; }
+  footer { text-align: center; font-size: 11px; color: var(--gray-text); padding: 12px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>업무 일지 정리기</h1>
+    <input type="date" id="datePicker" />
+  </header>
+
+  <div class="form">
+    <input type="text" id="taskInput" placeholder="작업 키워드 입력 (예: 기획안 초안)" />
+    <div class="form-row">
+      <label>시간</label>
+      <input type="number" id="timeInput" min="0" step="0.5" placeholder="h" />
+      <div class="priority-group" id="priorityGroup">
+        <button type="button" data-p="상">상</button>
+        <button type="button" data-p="중" class="active">중</button>
+        <button type="button" data-p="하">하</button>
+      </div>
+    </div>
+    <button class="btn-add" id="addBtn">+ 추가하기</button>
+  </div>
+
+  <div class="progress">
+    <div class="progress-top">
+      <span>오늘 진척 <span id="doneCount">0</span>/<span id="totalCount">0</span></span>
+      <strong id="ratePct">0%</strong>
+    </div>
+    <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+  </div>
+
+  <div class="list" id="taskList"></div>
+
+  <div class="vault-row">
+    <label for="vaultInput">Vault</label>
+    <input type="text" id="vaultInput" placeholder="Obsidian vault 이름 (URI 전송용)" />
+  </div>
+  <div class="sync-row">
+    <label class="auto-label"><input type="checkbox" id="autoSync" /> 자동 동기화</label>
+    <span id="syncStatus" class="sync-status">서버 확인 중…</span>
+    <button id="serverBtn" class="btn-sync-now">서버 전송</button>
+  </div>
+  <div class="actions">
+    <button class="btn-report" id="reportBtn">보고문 생성</button>
+    <button class="btn-obsidian" id="obsUriBtn">Obsidian에 보내기</button>
+  </div>
+  <div class="actions actions-export">
+    <button class="btn-export" id="mdBtn">.md</button>
+    <button class="btn-export" id="jsonBtn">JSON</button>
+    <button class="btn-export" id="csvBtn">CSV</button>
+  </div>
+
+  <div class="report hidden" id="reportBox">
+    <textarea id="reportText" readonly></textarea>
+    <button class="btn-copy" id="copyBtn">보고문 복사</button>
+  </div>
+
+  <footer>모든 데이터는 이 브라우저에만 저장됩니다 (localStorage)</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORE_PREFIX = "work-journal:";
+  var VAULT_KEY = "work-journal:vault";
+  var AUTO_KEY = "work-journal:autosync";
+  var SERVER_URL = "http://127.0.0.1:8765";
+  var state = { date: "", priority: "중", tasks: [] };
+  var syncTimer = null;
+
+  // ---- Date helpers ----
+  function todayStr() {
+    var d = new Date();
+    var off = d.getTimezoneOffset();
+    return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+  }
+  function storeKey(date) { return STORE_PREFIX + date; }
+
+  // ---- Persistence (per-date) ----
+  function load(date) {
+    try {
+      var raw = localStorage.getItem(storeKey(date));
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) { return []; }
+  }
+  function save() {
+    localStorage.setItem(storeKey(state.date), JSON.stringify(state.tasks));
+    scheduleAutoSync();
+  }
+
+  // ---- DOM refs ----
+  var $ = function (id) { return document.getElementById(id); };
+  var taskInput = $("taskInput"), timeInput = $("timeInput");
+  var taskList = $("taskList"), priorityGroup = $("priorityGroup");
+
+  // ---- Render ----
+  function render() {
+    taskList.innerHTML = "";
+    if (state.tasks.length === 0) {
+      var e = document.createElement("div");
+      e.className = "empty";
+      e.textContent = "오늘 작업을 추가해 보세요.";
+      taskList.appendChild(e);
+    } else {
+      state.tasks.forEach(function (t, i) {
+        var row = document.createElement("div");
+        row.className = "task" + (t.done ? " done" : "");
+
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = t.done;
+        cb.addEventListener("change", function () { toggleDone(i); });
+
+        var body = document.createElement("div");
+        body.className = "task-body";
+        var title = document.createElement("div");
+        title.className = "task-title";
+        title.textContent = t.title;
+        var meta = document.createElement("div");
+        meta.className = "task-meta";
+        meta.innerHTML = '<span class="badge ' + t.priority + '">' + t.priority + "</span>" +
+          (t.time ? " · " + t.time + "h" : "");
+        body.appendChild(title);
+        body.appendChild(meta);
+
+        var del = document.createElement("button");
+        del.className = "task-del";
+        del.textContent = "×";
+        del.title = "삭제";
+        del.addEventListener("click", function () { removeTask(i); });
+
+        row.appendChild(cb);
+        row.appendChild(body);
+        row.appendChild(del);
+        taskList.appendChild(row);
+      });
+    }
+    renderProgress();
+  }
+
+  function renderProgress() {
+    var total = state.tasks.length;
+    var done = state.tasks.filter(function (t) { return t.done; }).length;
+    var pct = total === 0 ? 0 : Math.round((done / total) * 100);
+    $("doneCount").textContent = done;
+    $("totalCount").textContent = total;
+    $("ratePct").textContent = pct + "%";
+    $("barFill").style.width = pct + "%";
+  }
+
+  // ---- Actions ----
+  function addTask() {
+    var title = taskInput.value.trim();
+    if (!title) { taskInput.focus(); return; }
+    var time = parseFloat(timeInput.value);
+    state.tasks.push({
+      title: title,
+      time: isNaN(time) ? 0 : time,
+      priority: state.priority,
+      done: false
+    });
+    save();
+    taskInput.value = "";
+    timeInput.value = "";
+    taskInput.focus();
+    render();
+  }
+  function toggleDone(i) { state.tasks[i].done = !state.tasks[i].done; save(); render(); }
+  function removeTask(i) { state.tasks.splice(i, 1); save(); render(); }
+
+  // ---- Report generation ----
+  var ORDER = { "상": 0, "중": 1, "하": 2 };
+  function generateReport() {
+    var total = state.tasks.length;
+    if (total === 0) return "기록된 작업이 없습니다.";
+    var done = state.tasks.filter(function (t) { return t.done; });
+    var pct = Math.round((done.length / total) * 100);
+    var sorted = state.tasks.slice().sort(function (a, b) {
+      return ORDER[a.priority] - ORDER[b.priority];
+    });
+
+    var lines = [];
+    lines.push("【 업무 일지 — " + state.date + " 】");
+    lines.push("");
+    lines.push("일일 업무 " + done.length + "/" + total + " 완료 (" + pct + "%)");
+    lines.push("");
+    sorted.forEach(function (t) {
+      lines.push(
+        (t.done ? "[완료] " : "[진행] ") + t.title +
+        " (우선순위 " + t.priority + (t.time ? ", " + t.time + "시간" : "") + ")"
+      );
+    });
+    var totalTime = state.tasks.reduce(function (s, t) { return s + (t.time || 0); }, 0);
+    lines.push("");
+    lines.push("총 투입 시간 " + totalTime + "시간, 완료율 " + pct + "%.");
+    return lines.join("\n");
+  }
+
+  function showReport() {
+    $("reportText").value = generateReport();
+    $("reportBox").classList.remove("hidden");
+  }
+
+  function copyReport() {
+    var ta = $("reportText");
+    ta.removeAttribute("readonly");
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.setAttribute("readonly", "readonly");
+    window.getSelection().removeAllRanges();
+    var btn = $("copyBtn");
+    var orig = btn.textContent;
+    btn.textContent = "복사됨 ✓";
+    setTimeout(function () { btn.textContent = orig; }, 1500);
+  }
+
+  // ---- Export ----
+  function download(filename, text, type) {
+    var blob = new Blob([text], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+  function exportJson() {
+    var payload = { date: state.date, tasks: state.tasks };
+    download("work-journal-" + state.date + ".json",
+      JSON.stringify(payload, null, 2), "application/json");
+  }
+  // Obsidian 친화 Markdown 문자열 생성 (.md 다운로드 + URI 전송 공용)
+  function buildMarkdown() {
+    var total = state.tasks.length;
+    var done = state.tasks.filter(function (t) { return t.done; }).length;
+    var pct = total === 0 ? 0 : Math.round((done / total) * 100);
+    var totalTime = state.tasks.reduce(function (s, t) { return s + (t.time || 0); }, 0);
+    var sorted = state.tasks.slice().sort(function (a, b) {
+      return ORDER[a.priority] - ORDER[b.priority];
+    });
+
+    var lines = [];
+    // YAML frontmatter — Obsidian 속성으로 인식
+    lines.push("---");
+    lines.push("date: " + state.date);
+    lines.push("completed: " + done);
+    lines.push("total: " + total);
+    lines.push("rate: " + pct);
+    lines.push("total_hours: " + totalTime);
+    lines.push("tags: [업무일지]");
+    lines.push("---");
+    lines.push("");
+    lines.push("# " + state.date + " 업무 일지");
+    lines.push("");
+    lines.push("> [!summary] 진척");
+    lines.push("> 완료 " + done + "/" + total + " (" + pct + "%) · 총 " + totalTime + "시간");
+    lines.push("");
+    lines.push("## 작업");
+    if (total === 0) {
+      lines.push("- (기록된 작업 없음)");
+    } else {
+      sorted.forEach(function (t) {
+        lines.push(
+          "- [" + (t.done ? "x" : " ") + "] " + t.title +
+          " #우선순위/" + t.priority + (t.time ? " (" + t.time + "h)" : "")
+        );
+      });
+    }
+    lines.push("");
+    lines.push("#업무일지/" + state.date);
+    lines.push("");
+    return lines.join("\n");
+  }
+
+  function exportMarkdown() {
+    download("업무일지-" + state.date + ".md", buildMarkdown(), "text/markdown;charset=utf-8");
+  }
+
+  // obsidian://new URI로 노트 직접 생성 (같은 기기에 Obsidian 설치 필요)
+  function sendToObsidian() {
+    var vault = ($("vaultInput").value || "").trim();
+    if (!vault) {
+      alert("먼저 Obsidian vault 이름을 입력하세요.");
+      $("vaultInput").focus();
+      return;
+    }
+    var content = buildMarkdown();
+    var uri = "obsidian://new?vault=" + encodeURIComponent(vault) +
+      "&file=" + encodeURIComponent("업무일지/" + state.date) +
+      "&overwrite=true" +
+      "&content=" + encodeURIComponent(content);
+    // 일부 브라우저는 매우 긴 커스텀 스킴 URL을 잘라낼 수 있음
+    if (uri.length > 8000) {
+      alert("일지 내용이 길어 URI 전송이 제한될 수 있습니다. '.md' 내보내기를 사용하세요.");
+      return;
+    }
+    window.location.href = uri;
+  }
+  function exportCsv() {
+    var rows = [["date", "title", "time(h)", "priority", "done"]];
+    state.tasks.forEach(function (t) {
+      rows.push([state.date, t.title, t.time, t.priority, t.done ? "Y" : "N"]);
+    });
+    var csv = rows.map(function (r) {
+      return r.map(function (c) {
+        var s = String(c).replace(/"/g, '""');
+        return /[",\n]/.test(s) ? '"' + s + '"' : s;
+      }).join(",");
+    }).join("\n");
+    download("work-journal-" + state.date + ".csv", "﻿" + csv, "text/csv");
+  }
+
+  // ---- 로컬 브리지 서버 동기화 (obsidian_server.py) ----
+  function setSyncStatus(text, cls) {
+    var el = $("syncStatus");
+    el.textContent = text;
+    el.className = "sync-status" + (cls ? " " + cls : "");
+  }
+
+  function pingServer() {
+    return fetch(SERVER_URL + "/ping", { method: "GET" })
+      .then(function (r) { return r.ok; })
+      .catch(function () { return false; });
+  }
+
+  function pushToServer(silent) {
+    setSyncStatus("전송 중…", "");
+    return fetch(SERVER_URL + "/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: state.date, tasks: state.tasks })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function () {
+      setSyncStatus("동기화됨 ✓ " + new Date().toLocaleTimeString(), "ok");
+      return true;
+    }).catch(function () {
+      setSyncStatus("서버 연결 안 됨", "err");
+      if (!silent) {
+        alert("브리지 서버에 연결할 수 없습니다.\n터미널에서 다음을 실행하세요:\n\npython obsidian_server.py --vault \"<vault 경로>\"");
+      }
+      return false;
+    });
+  }
+
+  function scheduleAutoSync() {
+    if (!$("autoSync").checked) return;
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () { pushToServer(true); }, 800);
+  }
+
+  function refreshServerStatus() {
+    pingServer().then(function (up) {
+      if (up) setSyncStatus($("autoSync").checked ? "서버 연결됨 · 자동 동기화 켜짐" : "서버 연결됨", "ok");
+      else setSyncStatus("서버 꺼짐 (선택 기능)", "off");
+    });
+  }
+
+  // ---- Date change ----
+  function switchDate(date) {
+    state.date = date;
+    state.tasks = load(date);
+    $("reportBox").classList.add("hidden");
+    render();
+  }
+
+  // ---- Wire events ----
+  $("addBtn").addEventListener("click", addTask);
+  taskInput.addEventListener("keydown", function (e) { if (e.key === "Enter") addTask(); });
+  timeInput.addEventListener("keydown", function (e) { if (e.key === "Enter") addTask(); });
+  priorityGroup.addEventListener("click", function (e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    state.priority = btn.getAttribute("data-p");
+    Array.prototype.forEach.call(priorityGroup.children, function (b) {
+      b.classList.toggle("active", b === btn);
+    });
+  });
+  $("reportBtn").addEventListener("click", showReport);
+  $("copyBtn").addEventListener("click", copyReport);
+  $("obsUriBtn").addEventListener("click", sendToObsidian);
+  $("mdBtn").addEventListener("click", exportMarkdown);
+  $("jsonBtn").addEventListener("click", exportJson);
+  $("csvBtn").addEventListener("click", exportCsv);
+  $("vaultInput").addEventListener("change", function (e) {
+    localStorage.setItem(VAULT_KEY, e.target.value.trim());
+  });
+  $("serverBtn").addEventListener("click", function () { pushToServer(false); });
+  $("autoSync").addEventListener("change", function (e) {
+    localStorage.setItem(AUTO_KEY, e.target.checked ? "1" : "0");
+    if (e.target.checked) pushToServer(false);
+    else refreshServerStatus();
+  });
+  $("datePicker").addEventListener("change", function (e) {
+    switchDate(e.target.value || todayStr());
+  });
+
+  // ---- Init ----
+  $("vaultInput").value = localStorage.getItem(VAULT_KEY) || "";
+  $("autoSync").checked = localStorage.getItem(AUTO_KEY) === "1";
+  var t = todayStr();
+  $("datePicker").value = t;
+  switchDate(t);
+  refreshServerStatus();
+})();
+</script>
+</body>
+</html>
